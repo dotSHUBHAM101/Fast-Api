@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI , Path   # path is used for providing metadata , enhances the readability of fastapi docs by adding description , example 
 
-from fastapi import HTTPException   # is done to change http status code during error , or if data not found it should responsd as error not found with status code as 404
+from fastapi import HTTPException , Query  # is done to change http status code during error , or if data not found it should responsd as error not found with status code as 404
 
 import json
 
@@ -38,4 +38,22 @@ def view_patient(patient_id : str = Path(..., description= 'Id of patient in the
         # return {'erorr : Patient not found '} bad as if u read docs , if a req is done , for pateint with id whose data isnt there it just responds as pateint not found but .. with default status code as 200/
     raise HTTPException(status_code= 404 , detail= 'Pateint not found')
 
+@app.get('/sort')  # query parameter , done for providing optional key value to user , like sort , filer result
 
+def sort_patient(sort_by : str = Query(... , description= "sort on basis of weight or bmi"), order: str = Query('asc' , description= 'sort in ascebding or desceinding order') ):
+
+    valid_field = ['height' , 'weight' , 'bmi']
+
+    if sort_by not in valid_field : 
+        raise HTTPException(status_code= 400 , detail='invalid field choosen')
+
+    if order not in ['asc' , 'desc'] : 
+        raise HTTPException(status_code= 400 , detail='invalid order seleceted')
+
+    data = load_data()
+
+    sort_order = True if order == 'desc' else False
+
+    sorted_data = sorted(data.values() , key = lambda x: x.get(sort_by , 0) , reverse=sort_order )
+
+    return sorted_data
