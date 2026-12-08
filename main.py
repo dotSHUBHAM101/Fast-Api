@@ -27,7 +27,7 @@ def view():
 
 @app.get("/patient/{patient_id}")   #route for acesssing data for a individual patient record
 
-def view_patient(patient_id : str = Path(..., description= 'Id of patient in the database' , example= 'P001')) :
+def view_patient(patient_id : str = Path(..., description= 'Patient id : ' , example= 'P001')) :
     # load all patients data
 
     data = load_data()
