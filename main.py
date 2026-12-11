@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI , Path   # path is used for providing metadata , enhances the readability of fastapi docs by adding description , example 
 
-from fastapi.responses import JSONResponse ## kuch last ke code ke liye 
+from fastapi.responses import JSONResponse ## just for return mssg that we succesfully added the data by post req
 
 from fastapi import HTTPException , Query  # is done to change http status code during error , or if data not found it should responsd as error not found with status code as 404
 
@@ -9,11 +9,14 @@ from fastapi import HTTPException , Query  # is done to change http status code 
 # PYDANTIC FOR POST REQUEST
 
 from pydantic import BaseModel , Field , computed_field
-from typing import Annotated , Literal # literal for provding of optional like male female etc in documenation
+from typing import Annotated , Literal  # literal for provding of optional like male female etc in documenation
+
+from typing import Optional # unlike ... , its not a mandatopry field i.e , user may or maynot provide the data 
 
 class Patient(BaseModel) :
 
     id :Annotated[str , Field(... , description= 'ID of the patient' , examples= ['P001'])] # for good readability
+
     name : Annotated[str , Field(... , description= 'Name of the pateint' , examples= ['Shubham Mishra'])]
     city : Annotated[str , Field(... , examples=['Delhi'])]
     age : Annotated[int , Field(... , gt = 0 , lt= 120 , description= 'Age of patient')]
@@ -41,6 +44,25 @@ class Patient(BaseModel) :
             return 'obese'
 
         # done then ig lets see 
+
+
+# PYDANTIC FOR PUT AND DELETE REQUEST  
+
+class PatientUpdate(BaseModel):
+        
+        name : Annotated[Optional[str] , Field(default=None)]
+
+        city : Annotated[Optional[str] , Field(default=None)]
+
+        age : Annotated[Optional[int] , Field(default=None , gt = 0)]
+
+        gender:  Annotated[Optional[Literal['male' , 'female']] , Field(default=None)]
+
+        height : Annotated[Optional[float] , Field(default=None)]
+
+        weight : Annotated[Optional[float] , Field(default=None)]
+
+
         
 import json
 
@@ -121,3 +143,58 @@ def create_patient(patient : Patient):
     save_data(data)
 
     return JSONResponse(status_code= 201 , content = {'message' : 'Pateint data added succesfully'})
+
+
+# END POINT USING PUT FOR UPDATING 
+
+@app.put('/edit/{patient_id}')
+def update_patient(patient_id: str, patient_update: PatientUpdate):
+
+    data = load_data()
+
+
+    if patient_id not in data:
+        raise HTTPException(status_code=404, detail='Patient not found')
+
+
+    existing_patient_info = data[patient_id]
+
+    updated_patient_info = patient_update.model_dump(exclude_unset=True)
+
+    # Loop through only the newly provided fields 
+
+    for key, value in updated_patient_info.items():
+        existing_patient_info[key] = value
+
+    existing_patient_info['id'] = patient_id
+
+    #  Validate all merged fields and automatically recompute 'bmi' and 'verdict'
+    patient_pydantic_obj = Patient(**existing_patient_info)
+
+    #  Convert the validated Pydantic object back to a plain dict (now with updated bmi & verdict),
+
+    existing_patient_info = patient_pydantic_obj.model_dump(exclude={'id'})
+
+    # 9. Put the freshly updated patient dictionary back into the main 'data' dictionary
+    data[patient_id] = existing_patient_info
+
+    # 10. Write the updated 'data' dictionary permanently back to 'patient.json'
+    save_data(data)
+
+
+    return JSONResponse(status_code=200, content={'message': 'Patient data updated successfully'})
+
+
+@app.delete('/delete/{patient_id}')
+def delete_patient(patient_id : str):
+
+    data = load_data()
+
+    if patient_id not in data:
+        raise HTTPException(status_code= 404 , detail = 'Patient not found')
+    
+    del data[patient_id] # simple , just got deleted bro 
+
+    save_data(data)
+
+    return JSONResponse(status_code=200 , content={'meassage : Patient deleted succesfully'})
